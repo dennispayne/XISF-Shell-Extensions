@@ -99,6 +99,12 @@ independently on github.com before trusting a build.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for prerequisites and the build workflow.
 
+## Native metadata library
+
+The `Xisf.Metadata.Native` C++ NuGet package provides XISF header metadata
+parsing and optional constellation lookup. It is published to GitHub Packages;
+see [library documentation](Library/README.md) for requirements and usage.
+
 ## Repository layout
 
 ```

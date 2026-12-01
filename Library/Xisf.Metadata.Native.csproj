@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImportDirectoryBuildTargets>false</ImportDirectoryBuildTargets>
+    <PackageId>Xisf.Metadata.Native</PackageId>
+    <Authors>Dennis Payne</Authors>
+    <Description>Native C++ XISF metadata parsing and optional constellation lookup for Windows x64.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/dennispayne/XISF-Shell-Extensions</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/dennispayne/XISF-Shell-Extensions</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="..\Shared\src\XISFParser.h" Pack="true" PackagePath="build\native\include\" />
+    <None Include="..\PropertyHandler\XISFPropertyHandler\src\ConstellationDB.h" Pack="true" PackagePath="build\native\include\" />
+    <None Include="Xisf.Metadata.Native.props" Pack="true" PackagePath="build\native\" />
+    <None Include="Xisf.Metadata.Native.targets" Pack="true" PackagePath="build\native\" />
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="artifacts\lib\x64\Debug\Xisf.Metadata.Native.lib" Pack="true" PackagePath="build\native\lib\x64\Debug\" />
+    <None Include="artifacts\lib\x64\Release\Xisf.Metadata.Native.lib" Pack="true" PackagePath="build\native\lib\x64\Release\" />
+  </ItemGroup>
+</Project>

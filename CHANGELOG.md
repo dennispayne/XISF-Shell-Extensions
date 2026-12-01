@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Native C++ metadata parser and optional constellation lookup package for
+  Windows x64, published to GitHub Packages as `Xisf.Metadata.Native`.
+
 ### Changed
 - VizieR-backed Sharpless and constellation catalogs now use the CfA Harvard mirror.
 
