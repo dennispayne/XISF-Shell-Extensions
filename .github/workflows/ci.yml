@@ -131,6 +131,10 @@ jobs:
             vstest.console.exe $extra --Platform:x64 --Logger:trx --ResultsDirectory:TestResults\Extra /Settings:CodeCoverage.runsettings
           }
 
+      - name: Build and test native NuGet package
+        shell: pwsh
+        run: .\Library\build-package.ps1 -Version 0.0.1-ci
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1

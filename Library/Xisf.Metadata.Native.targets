@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Target Name="ValidateXisfMetadataNativeConfiguration" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(Platform)' != 'x64' Or ('$(Configuration)' != 'Debug' And '$(Configuration)' != 'Release')"
+           Text="Xisf.Metadata.Native supports only x64 Debug and Release configurations." />
+  </Target>
+</Project>

@@ -84,6 +84,9 @@ jobs:
   release:
     name: Build + Package + Release
     needs: [create-tag]
+    permissions:
+      contents: write
+      packages: write
     if: >
       always() && (
         (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.create-tag.result == 'success') ||
@@ -242,6 +245,10 @@ jobs:
           ) | Where-Object { Test-Path $_ }
           vstest.console.exe $tests --Platform:x64 --Logger:trx --ResultsDirectory:TestResults
 
+      - name: Build and test native NuGet package
+        shell: pwsh
+        run: .\Library\build-package.ps1 -Version '${{ steps.ver.outputs.full_version }}'
+
       - name: Build MSI installer
         shell: pwsh
         run: |
@@ -375,6 +382,18 @@ jobs:
           files: |
             ${{ runner.temp }}/release-assets/*.msi
             ${{ runner.temp }}/release-assets/SHA256SUMS.txt
+
+      - name: Publish native NuGet package to GitHub Packages
+        shell: pwsh
+        env:
+          NUGET_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $package = "Library\artifacts\packages\Xisf.Metadata.Native.${{ steps.ver.outputs.full_version }}.nupkg"
+          if (-not (Test-Path $package)) { throw "NuGet package not found: $package" }
+          dotnet nuget push $package `
+            --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" `
+            --api-key $env:NUGET_AUTH_TOKEN
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
