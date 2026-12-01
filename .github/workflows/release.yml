@@ -15,13 +15,86 @@ permissions:
   contents: write  # needed to create a GitHub Release
 
 jobs:
+  create-tag:
+    name: Cut patch tag on main
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    outputs:
+      tag: ${{ steps.cut.outputs.tag }}
+      version: ${{ steps.cut.outputs.version }}
+    runs-on: windows-2025-vs2026
+    concurrency:
+      group: release-tag-main
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0  # v7.0.0
+        with:
+          fetch-depth: 0
+
+      - name: Configure git identity
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Compute and push next patch tag
+        id: cut
+        shell: pwsh
+        run: |
+          git fetch --tags --force
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $latest = git tag --list 'v*' --sort=-version:refname |
+            Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } |
+            Select-Object -First 1
+          if ([string]::IsNullOrWhiteSpace($latest)) {
+            $base = (Get-Content version.json | ConvertFrom-Json).version
+            if ($base -notmatch '^(\d+)\.(\d+)\.(\d+)$') {
+              throw "version.json '$base' is not Major.Minor.Patch"
+            }
+            $major = [int]$matches[1]
+            $minor = [int]$matches[2]
+            $patch = [int]$matches[3]
+          } else {
+            if ($latest -notmatch '^v(\d+)\.(\d+)\.(\d+)$') {
+              throw "Latest tag '$latest' is not vMajor.Minor.Patch"
+            }
+            $major = [int]$matches[1]
+            $minor = [int]$matches[2]
+            $patch = [int]$matches[3]
+          }
+
+          do {
+            $patch++
+            $next = "v{0}.{1}.{2}" -f $major, $minor, $patch
+            $exists = git tag --list $next
+          } while (-not [string]::IsNullOrWhiteSpace($exists))
+
+          git tag -a $next -m "Release $($next.Substring(1))"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          git push origin $next
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          "tag=$next" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "version=$($next.Substring(1))" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
   release:
     name: Build + Package + Release
+    needs: [create-tag]
+    if: >
+      always() && (
+        (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.create-tag.result == 'success') ||
+        (startsWith(github.ref, 'refs/tags/v') && needs.create-tag.result == 'skipped') ||
+        (github.event_name == 'workflow_dispatch' && needs.create-tag.result == 'skipped')
+      )
     runs-on: windows-2025-vs2026
 
     steps:
       - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0  # v7.0.0
         with:
           fetch-depth: 0
 
@@ -29,7 +102,7 @@ jobs:
         uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57  # v3.0.0
 
       - name: Setup .NET SDK
-        uses: actions/setup-dotnet@c2fa09f4bde5ebb9d1777cf28262a3eb3db3ced7  # v5.2.0
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1  # v5.4.0
         with:
           dotnet-version: '8.0.x'
 
@@ -52,12 +125,10 @@ jobs:
           $override = '${{ github.event.inputs.version_override }}'
           if ($override) {
             $v = $override
+          } elseif ($env:GITHUB_REF -eq 'refs/heads/main') {
+            $v = '${{ needs.create-tag.outputs.version }}'
           } elseif ($env:GITHUB_REF -like 'refs/tags/v*') {
             $v = $env:GITHUB_REF -replace '^refs/tags/v', ''
-          } elseif ($env:GITHUB_REF -eq 'refs/heads/main') {
-            # On main branch, use base version from version.json for the release
-            $baseJson = Get-Content version.json | ConvertFrom-Json
-            $v = $baseJson.version
           } elseif ($env:NBGV_SemVer2) {
             $v = $env:NBGV_SemVer2
           } else {
@@ -223,10 +294,46 @@ jobs:
 
           $subjects = @(git log $range --pretty=format:'%s')
           $subjects = @($subjects | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-          $highlights = @($subjects | Where-Object { $_ -notmatch '^Merge ' } | Select-Object -First 3)
-          if ($highlights.Count -eq 0) { $highlights = @($subjects | Select-Object -First 3) }
-          if ($highlights.Count -eq 0) { $highlights = @('Release updates and maintenance improvements.') }
-          $changes = @($subjects | Select-Object -First 12)
+          $entries = @()
+          foreach ($s in $subjects) {
+            if ($s -match '^Merge ') { continue }
+            $raw = $s.Trim()
+            $component = 'General'
+            $text = $raw
+            if ($raw -match '^\[([^\]]+)\]\s*(.+)$') {
+              $component = $matches[1].Trim()
+              $text = $matches[2].Trim()
+            }
+            $entries += [pscustomobject]@{
+              Component = $component
+              Text = $text
+              Raw = $raw
+            }
+          }
+          if ($entries.Count -eq 0) {
+            $entries = @($subjects | Select-Object -First 12 | ForEach-Object {
+              [pscustomobject]@{ Component = 'General'; Text = $_; Raw = $_ }
+            })
+          }
+          if ($entries.Count -eq 0) {
+            $entries = @([pscustomobject]@{
+              Component = 'General'
+              Text = 'Release updates and maintenance improvements.'
+              Raw = 'Release updates and maintenance improvements.'
+            })
+          }
+
+          $priority = @{
+            'PropertyHandler' = 1; 'PreviewHandler' = 2; 'IFilter' = 3; 'Host' = 4
+            'Build' = 5; 'Test' = 6; 'Docs' = 7; 'General' = 8
+          }
+          $highlights = @(
+            $entries |
+              Sort-Object `
+                @{ Expression = { if ($priority.ContainsKey($_.Component)) { $priority[$_.Component] } else { 99 } } }, `
+                @{ Expression = { $_.Raw } } |
+              Select-Object -ExpandProperty Raw -Unique -First 3
+          )
 
           $compare = if ($prev) {
             "https://github.com/$repo/compare/$prev...$tag"
@@ -240,42 +347,34 @@ jobs:
           foreach ($h in $highlights) { $lines += "- $h" }
           $lines += ''
           $lines += '## What changed'
-          foreach ($c in $changes) { $lines += "- $c" }
+          $grouped = $entries | Group-Object Component | Sort-Object {
+            if ($priority.ContainsKey($_.Name)) { $priority[$_.Name] } else { 99 }
+          }
+          foreach ($g in $grouped) {
+            $lines += "### $($g.Name)"
+            foreach ($item in ($g.Group | Select-Object -First 8)) {
+              $lines += "- $($item.Text)"
+            }
+            $lines += ''
+          }
           $lines += ''
           $lines += '## Compare'
           $lines += "- $compare"
           $lines | Set-Content -Path $notesPath -Encoding utf8
           "release_notes_path=$notesPath" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
-      - name: Create git tag (for main branch pushes)
-        if: github.ref == 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/')
-        shell: pwsh
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag -a "${{ steps.ver.outputs.tag }}" -m "Release ${{ steps.ver.outputs.full_version }}"
-          git push origin "${{ steps.ver.outputs.tag }}"
-
       - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && !contains(github.event_name, 'workflow_dispatch'))
-        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda  # v3.0.0
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@718ea10b132b3b2eba29c1007bb80653f286566b  # v3.0.1
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: ${{ steps.ver.outputs.tag }}
           body_path: ${{ steps.notes.outputs.release_notes_path }}
+          generate_release_notes: true
           prerelease: ${{ contains(steps.ver.outputs.full_version, '-') }}
           files: |
             ${{ runner.temp }}/release-assets/*.msi
             ${{ runner.temp }}/release-assets/SHA256SUMS.txt
-
-      - name: Bump version for next development cycle (main branch only)
-        if: github.ref == 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') && github.event_name != 'workflow_dispatch'
-        shell: pwsh
-        run: |
-          # Version bumping is now handled automatically by Nerdbank.GitVersioning,
-          # which increments the patch version based on commit height since the last tag.
-          # Tagging here ensures the next main merge will release a new version.
-          Write-Host "Version will auto-increment with next commit due to git height"
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
@@ -284,6 +383,3 @@ jobs:
           path: |
             ${{ runner.temp }}/release-assets/*.msi
             ${{ runner.temp }}/release-assets/SHA256SUMS.txt
-
-
-
