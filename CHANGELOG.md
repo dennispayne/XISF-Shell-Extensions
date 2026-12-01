@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- VizieR-backed Sharpless and constellation catalogs now use the CfA Harvard mirror.
+
 ## [1.0.3] - 2026-05-21
 
 ### Added

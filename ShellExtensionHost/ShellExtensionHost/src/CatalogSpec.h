@@ -10,6 +10,7 @@
 //
 // Sharpless/constellations are generated at runtime from public VizieR sources;
 // their source hash display is "N/A" because the upstream response is dynamic.
+// Use the official CfA Harvard mirror for VizieR queries.
 //
 // DO NOT add URLs pointing to mutable refs (branches, tags). A pinned commit
 // SHA is cryptographically stable; master/main is not.
@@ -77,7 +78,7 @@ inline constexpr CatalogSource kAddendum {
 inline constexpr CatalogSource kSharpless {
     L"Sharpless sharpless.csv",
     L"sharpless.csv",
-    L"https://vizier.cds.unistra.fr/viz-bin/asu-tsv"
+    L"https://vizier.cfa.harvard.edu/viz-bin/asu-tsv"
     L"?-source=VII/20/catalog"
     L"&-out.max=unlimited"
     L"&-out.add=_RAJ2000,_DEJ2000"
@@ -94,7 +95,7 @@ inline constexpr CatalogSource kSharpless {
 inline constexpr CatalogSource kConstellations {
     L"IAU Constellations constellations.csv",
     L"constellations.csv",
-    L"https://vizier.cds.unistra.fr/viz-bin/asu-tsv"
+    L"https://vizier.cfa.harvard.edu/viz-bin/asu-tsv"
     L"?-source=VI/42/data"
     L"&-out.max=unlimited",
     L"https://cdsarc.cds.unistra.fr/viz-bin/cat/VI/42",
@@ -109,10 +110,9 @@ inline constexpr std::array<const CatalogSource*, 4> kAllCatalogs = {
 
 // Host allow-list (full URL prefixes). Any URL not starting with one of these
 // entries is rejected by InstallFromPinnedUrl. Extend only for new trusted hosts.
-inline constexpr std::array<std::wstring_view, 3> kAllowedUrlPrefixes = {{
+inline constexpr std::array<std::wstring_view, 2> kAllowedUrlPrefixes = {{
     L"https://raw.githubusercontent.com/mattiaverga/OpenNGC/",
-    L"https://vizier.cds.unistra.fr/viz-bin/asu-tsv?",
-    L"https://vizier.cds.unistra.fr/viz-bin/asu-tsv",
+    L"https://vizier.cfa.harvard.edu/viz-bin/asu-tsv",
 }};
 
 } // namespace xisf::catalogspec
