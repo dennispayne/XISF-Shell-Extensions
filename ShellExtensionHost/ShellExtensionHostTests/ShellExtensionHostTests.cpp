@@ -567,6 +567,16 @@ namespace ShellExtensionHostTests_CatalogSpec
             }
         }
 
+        TEST_METHOD(VizierCatalogs_UseCfaHarvardMirror)
+        {
+            constexpr std::wstring_view mirror =
+                L"https://vizier.cfa.harvard.edu/viz-bin/asu-tsv";
+            Assert::IsTrue(kSharpless.url.compare(0, mirror.size(), mirror) == 0,
+                           L"Sharpless catalog should use the CfA Harvard VizieR mirror");
+            Assert::IsTrue(kConstellations.url.compare(0, mirror.size(), mirror) == 0,
+                           L"constellations catalog should use the CfA Harvard VizieR mirror");
+        }
+
         TEST_METHOD(AllCatalogSourceUrls_AreHttps)
         {
             constexpr std::wstring_view https = L"https://";
